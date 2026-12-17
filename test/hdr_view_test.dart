@@ -37,7 +37,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'iOS builds a UiKitView with assetId and size',
+    'iOS builds a UiKitView with assetId, modified, and size',
     (tester) async {
       _mockPlatformViews();
       await tester.pumpWidget(_host(NativeAssetHdrView(_image(), size: 2217)));
@@ -46,7 +46,51 @@ void main() {
       expect(view.viewType, 'photo_manager_native_image/hdr_view');
       expect(
         view.creationParams,
-        <String, Object?>{'assetId': 'a', 'size': 2217},
+        <String, Object?>{'assetId': 'a', 'modified': 0, 'size': 2217},
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'iOS passes the new modified revision for the same asset id',
+    (tester) async {
+      _mockPlatformViews();
+      await tester.pumpWidget(
+        _host(NativeAssetHdrView(_image(modified: 1), size: 2217)),
+      );
+      expect(
+        tester.widget<UiKitView>(find.byType(UiKitView)).creationParams,
+        <String, Object?>{'assetId': 'a', 'modified': 1, 'size': 2217},
+      );
+
+      await tester.pumpWidget(
+        _host(NativeAssetHdrView(_image(modified: 9), size: 2217)),
+      );
+      expect(
+        tester.widget<UiKitView>(find.byType(UiKitView)).creationParams,
+        <String, Object?>{'assetId': 'a', 'modified': 9, 'size': 2217},
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'falls back to createDateSecond when modifiedDateSecond is missing',
+    (tester) async {
+      _mockPlatformViews();
+      final AssetEntity entity = AssetEntity(
+        id: 'a',
+        typeInt: AssetType.image.index,
+        width: 4032,
+        height: 3024,
+        createDateSecond: 77,
+      );
+      await tester.pumpWidget(_host(NativeAssetHdrView(entity, size: 2217)));
+
+      expect(
+        tester.widget<UiKitView>(find.byType(UiKitView)).creationParams,
+        <String, Object?>{'assetId': 'a', 'modified': 77, 'size': 2217},
       );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
@@ -102,7 +146,7 @@ void main() {
   );
 
   testWidgets(
-    'a new size or modified date makes a new view',
+    'a new size or modified date makes a new view with updated params',
     (tester) async {
       final List<MethodCall> creates = _mockPlatformViews();
       await tester.pumpWidget(_host(NativeAssetHdrView(_image(), size: 2000)));
@@ -118,6 +162,25 @@ void main() {
       );
       await tester.pump();
       expect(creates, hasLength(3));
+
+      final Map<Object?, Object?> firstArgs =
+          creates[1].arguments as Map<Object?, Object?>;
+      final Map<Object?, Object?> updatedArgs =
+          creates[2].arguments as Map<Object?, Object?>;
+      final Object? firstParams = const StandardMessageCodec().decodeMessage(
+        ByteData.sublistView(firstArgs['params'] as Uint8List),
+      );
+      final Object? updatedParams = const StandardMessageCodec().decodeMessage(
+        ByteData.sublistView(updatedArgs['params'] as Uint8List),
+      );
+      expect(
+        firstParams,
+        <Object?, Object?>{'assetId': 'a', 'modified': 0, 'size': 2217},
+      );
+      expect(
+        updatedParams,
+        <Object?, Object?>{'assetId': 'a', 'modified': 9, 'size': 2217},
+      );
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
