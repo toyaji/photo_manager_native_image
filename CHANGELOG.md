@@ -1,3 +1,10 @@
+## 0.2.1
+
+- `NativeAssetHdrView`: key the native HDR decode cache and SDR negative cache
+  by `(assetId, modifiedDateSecond ?? createDateSecond ?? 0)` on both Android
+  and iOS so editing an asset in place no longer reuses a stale HDR bitmap or
+  previous SDR negative result.
+
 ## 0.2.0
 
 - **Breaking:** Android 10 (API 29) or later. The decode path for Android
